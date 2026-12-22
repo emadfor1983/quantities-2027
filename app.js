@@ -7,7 +7,7 @@ const id=c=>c.replace(/[^A-Za-z0-9]+/g,'_');
 const LS={get(k,d){try{return JSON.parse(localStorage.getItem('tk27.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('tk27.'+k,JSON.stringify(v))}catch{}}};
 const DEP=[['S','المبيعات'],['M','التسويق'],['F','المالية']];
 const MON=['ك2','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','ت1','ت2','ك1'];
-const REASON=['اتفاق الأقسام','معلومة سوقية جديدة','طلبية أو مناقصة مؤكدة','طاقة إنتاج أو مواد','مخزون القناة','تغيير البونص أو النماذج','موعد إطلاق أو إيقاف','قرار إدارة'];
+const REASON=['قرار الجلسة','اتفاق الأقسام','معلومة سوقية جديدة','طلبية أو مناقصة مؤكدة','طاقة إنتاج أو مواد','مخزون القناة','تغيير البونص أو النماذج','موعد إطلاق أو إيقاف','قرار إدارة'];
 const CLS={talk:'يحتاج نقاش',ok:'متوافق',launch:'إطلاق',w3:'موجة 3',none:'بلا كمية'};
 const BO={keep:'إبقاء',cut:'خفض',trial:'تجربة'};
 
@@ -119,7 +119,7 @@ function panel(){if(ui.lv==='g'){gpanel();return lab($('panel'))}const p=sel(),e
   <div class="f"><span>البونص${p.bo?`: بونصنا بالسوق ${p0(p.bo.us,0)} مقابل ${p0(p.bo.ldr,0)} للقائد`:p.of?'':': لا يوجد عرض حالي'}</span>${p.bo?`<div class="seg">${[['keep',`إبقاء ${p.bo.now}`],...(p.bo.to!==p.bo.now?[['cut',`خفض إلى ${p.bo.to}`],['trial',`تجربة ${p.bo.to} على 30%`]]:[])].map(([k,l])=>`<button data-b="${k}" aria-pressed="${d.b===k}" ${dis}>${esc(l)}</button>`).join('')}</div>${p.bo.q0!==p.q?`<span>الكمية المقترحة قبل تعديل البونص: ${nf(p.bo.q0)}</span>`:''}`:p.of?`<b style="color:var(--ink)">${esc(p.of)}</b>`:''}</div></div>
   <div class="stk"><div><h3>ما يجب الانتباه له</h3><ul class="al" id="al"></ul></div>
   <div class="f"><span>السوق</span><p>${esc(p.mol)}، ${esc(p.seg)}. ${p.mk?`حجم الشريحة ${nf(p.mk)}`:'لا يوجد حجم شريحة'}${p.w==null&&p.mk?`، حصتنا ${p0(p.sh)}`:''}${p.ld1&&p.ls?`، القائد <span class="en">${esc(p.ld1)}</span> ${p0(p.ls,0)}`:''}.</p></div></div>
-  <div class="stk"><h3>موقف الأقسام</h3>${DEP.map(([k,l])=>`<div class="dep"><span>${l}</span><button data-dep="${k}:ok" aria-pressed="${d.dep[k]==='ok'}" ${dis}>موافق</button><button class="no" data-dep="${k}:no" aria-pressed="${d.dep[k]==='no'}" ${dis}>معترض</button><input id="dn${k}" data-dn="${k}" placeholder="سبب اعتراض ${l}" value="${esc(d.depn[k]||'')}" ${d.dep[k]==='no'?'':'hidden'} ${dis}></div>`).join('')}</div>
+  <div class="stk"><h3>موقف الأقسام</h3>${DEP.map(([k,l])=>`<div class="dep"><span>${l}</span><button data-dep="${k}:ok" aria-pressed="${d.dep[k]==='ok'}" ${dis}>موافق</button><button class="no" data-dep="${k}:no" aria-pressed="${d.dep[k]==='no'}" ${dis}>معترض</button><input id="dn${k}" data-dn="${k}" placeholder="سبب اعتراض ${l} (اختياري)" value="${esc(d.depn[k]||'')}" ${d.dep[k]==='no'?'':'hidden'} ${dis}></div>`).join('')}</div>
   <div class="stk"><label class="f">سبب القرار <select id="why" ${dis}><option value="">كما في المقترح</option>${REASON.map(r=>`<option ${d.why===r?'selected':''}>${r}</option>`).join('')}</select></label><label class="f">ملاحظة أو شرط<textarea id="note" rows="2" ${dis}>${esc(d.note)}</textarea></label></div></div>
   <div class="act" ${ro?'hidden':''}><div id="deferbox" hidden><label class="f">المسؤول<input id="owner" value="${esc(d.owner)}" placeholder="الاسم أو القسم"></label><label class="f">حتى تاريخ<input id="due" type="date" value="${esc(d.due)}"></label><button id="dodefer" class="main">تثبيت التأجيل</button></div>
   ${frozen()?'<span class="mute">الخطة مجمّدة. فك التجميد من صفحة الملخص.</span>':dec(p).tx?'<span>محوّل للإنتاج. أعد فتحه لتعديله.</span><button id="reopen">إعادة فتح</button>':`<button id="ok" class="main">${s==='ok'?'حفظ التعديل والتالي':'اعتماد والتالي'}</button><button id="defer">تأجيل</button>${s!=='open'?'<button id="reopen">إعادة فتح</button>':''}`}</div>`;
@@ -132,10 +132,9 @@ const when=t=>t?new Date(t).toLocaleString('ar-SY-u-nu-latn',{day:'numeric',mont
 /* ---------- actions ---------- */
 function commit(p,s,over={}){const prev=C.decisions[p.id]||null,d={...work(p),...over},doc={c:p.c,...d,st:s,by:who(),at:new Date().toISOString()};
   put('decisions/'+p.id,doc);delete drafts[p.id];LS.set('drafts',drafts);return[p.id,prev]}
-function decide(s){const p=sel(),d=work(p),wasOpen=st(p)==='open';
+function decide(s){const p=sel();let d=work(p);const wasOpen=st(p)==='open';
   if(d.q==null)return toast('أدخل الكمية النهائية أولاً.');
-  if(s==='ok'&&d.q!==p.q&&!d.why){$('why').focus();return toast('الكمية مختلفة عن المقترح: اختر سبب القرار.')}
-  const no=DEP.find(([k])=>d.dep[k]==='no'&&!(d.depn[k]||'').trim());if(no){$('dn'+no[0]).focus();return toast(`اكتب سبب اعتراض ${no[1]}.`)}
+  if(s==='ok'&&d.q!==p.q&&!d.why){edit(p,{why:REASON[0]});d=work(p)}
   if(s==='defer'&&(!d.owner.trim()||!d.due)){$('owner').focus();return toast('التأجيل يحتاج مسؤولاً وتاريخاً.')}
   const i=shown.indexOf(p),nx=shown[i+1]||shown[i-1],from=curQ(p),was=st(p),u=commit(p,s);
   log(s==='ok'?(was==='ok'?'تعديل معتمد':'اعتماد'):'تأجيل',p,{from,to:d.q,s:d.s,why:d.why,note:d.note,...(s==='defer'?{owner:d.owner,due:d.due}:{})});
@@ -154,7 +153,7 @@ function summary(){const t=totals(),gs=[...new Set(P.map(p=>p.g))].map(g=>{const
   <div class="bars" style="margin:0">${B.map(([l,v],i)=>`<span>${l}</span><div class="t ${i===6?'me':i>0&&i<4?'d':''}"><i style="width:${v/mx*100}%"></i></div><b style="text-align:center">${nf(v)}</b>`).join('')}</div>
   <div><h3>حسب الزمرة الدوائية</h3><table class="stack"><thead><tr><th>الزمرة</th><th class="num">فعلي 2026</th><th class="num">المقترح</th><th class="num">القرار الحالي</th><th class="num">النمو</th><th class="num">محسوم</th></tr></thead><tbody>${gs.map(g=>`<tr><td>${esc(g.g)}</td><td class="num">${nf(g.a)}</td><td class="num">${nf(g.p)}</td><td class="num"><b>${nf(g.q)}</b></td><td class="num en">${pc(g.a?g.q/g.a-1:NaN,1)}</td><td class="num">${g.d} من ${g.n}</td></tr>`).join('')}</tbody><tfoot><tr><td>الإجمالي</td><td class="num">${nf(t.a)}</td><td class="num">${nf(t.pr)}</td><td class="num">${nf(t.q)}</td><td class="num en">${pc(t.q/t.a-1,1)}</td><td class="num">${P.length-t.open} من ${P.length}</td></tr></tfoot></table><p class="mute sm" style="margin-top:8px">غير المحسوم محسوب بالكمية المقترحة. النماذج الطبية ${nf(t.s)} وحدة، خارج هذا المجموع.</p></div>
   <div><h3>المؤجل ومن المسؤول عنه</h3>${df.length?`<table class="stack"><thead><tr><th>المستحضر</th><th>المسؤول</th><th>حتى</th><th class="num">الكمية المؤقتة</th><th>ملاحظة</th></tr></thead><tbody>${df.map(p=>`<tr><td class="en">${esc(p.n)}</td><td>${esc(dec(p).owner)}</td><td>${esc(dec(p).due)}</td><td class="num">${nf(dec(p).q)}</td><td>${esc(dec(p).note)}</td></tr>`).join('')}</tbody></table>`:'<p class="mute">لا يوجد قرارات مؤجلة.</p>'}</div>
-  <div><h3>اعتراضات الأقسام</h3>${ob.length?`<ul class="al">${ob.map(([p,l,n])=>`<li class="r">${l} على <span class="en">${esc(p.n)}</span>: ${esc(n)}</li>`).join('')}</ul>`:'<p class="mute">لا اعتراضات مسجلة.</p>'}</div>`;xb()}
+  <div><h3>اعتراضات الأقسام</h3>${ob.length?`<ul class="al">${ob.map(([p,l,n])=>`<li class="r">${l} على <span class="en">${esc(p.n)}</span>${n?': '+esc(n):''}</li>`).join('')}</ul>`:'<p class="mute">لا اعتراضات مسجلة.</p>'}</div>`;xb()}
 function minutes(){const t=totals(),s=sess(),c=P.filter(p=>st(p)==='ok'&&dec(p).q!==p.q),df=P.filter(p=>st(p)==='defer');
   return[`محضر جلسة تثبيت كميات 2027، ${s.date}`,s.who?`الحضور: ${s.who}`:'',`الكمية الحالية: ${nf(t.q)} وحدة (${pc(t.q/t.a-1,1)} عن 2026). النماذج: ${nf(t.s)}.`,`معتمد ${t.ok}، مؤجل ${t.df}، بانتظار القرار ${t.open}.`,'',...GR.filter(g=>gdoc(g).target||gdoc(g).note).map(g=>`- ${g}: ${gdoc(g).target?`متفق عليه ${nf(gdoc(g).target)}، الحالي ${nf(sumOf(inG(g),curQ))}. `:''}${gdoc(g).note||''}`),c.length?'تعديلات على المقترح:':'لا تعديلات على الكميات المقترحة.',...c.map(p=>`- ${p.n}: ${nf(p.q)} إلى ${nf(dec(p).q)} (${dec(p).why})${dec(p).note?'، '+dec(p).note:''}`),df.length?'\nمؤجل:':'',...df.map(p=>`- ${p.n}: ${dec(p).owner}، حتى ${dec(p).due}${dec(p).note?'، '+dec(p).note:''}`)].filter((x,i)=>x||i===4).join('\n')}
 
