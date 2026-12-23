@@ -75,17 +75,19 @@ dialog{border:0;border-radius:10px;background:var(--bg);color:var(--ink);padding
 @media(max-width:600px){.fam{grid-template-columns:1fr;gap:2px}#load div,#months{font-size:10px!important}#prog .x{display:none}.bars{grid-template-columns:84px minmax(0,1fr) 88px;gap:4px 8px;font-size:14px}#deferbox{grid-template-columns:1fr 1fr}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start!important}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}}
 @media(max-height:480px){#prog .keys{display:none}#total b{font-size:26px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.ft th:first-child,.ft td:first-child{position:sticky;inset-inline-start:0;background:var(--bg);z-index:1;min-width:170px}.ft th:first-child{z-index:2}.ft td input{width:92px}.ft td input.w1{width:62px}.ft td select{min-height:38px;padding:2px 6px;width:84px}.ft .firm{background:var(--soft)}.duo2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px 24px}.duo2 b{display:block;font-size:26px;line-height:1.2}#fpaste{direction:ltr;font-family:monospace}
 </style></head><body>
-<header><h1>تثبيت كميات 2027</h1><nav id="tabs" aria-label="الأقسام"><button data-t="decide">القرارات</button><button data-t="summary">الملخص</button><button data-t="production">التحويل للإنتاج</button><button data-t="log">السجل والإعدادات</button></nav><span id="save" role="status">جارٍ التحميل</span></header>
+<header><h1>تثبيت كميات 2027</h1><nav id="tabs" aria-label="الأقسام"><button data-t="decide">القرارات</button><button data-t="summary">الملخص</button><button data-t="fatrs">توريد الوكلاء FATRS</button><button data-t="production">التحويل للإنتاج</button><button data-t="log">السجل والإعدادات</button></nav><span id="save" role="status">جارٍ التحميل</span></header>
 <section id="top" aria-label="حالة الجلسة"><div id="total"><span class="sm">الكمية الحالية 2027 (وحدة)</span><b id="tq">—</b><span class="sm" id="tg"></span></div><div id="prog"><div class="track" id="pt"></div><div class="keys" id="pk"></div></div></section>
 <main id="main">
 <section id="decide"><div id="side"><div id="find"><input id="search" type="search" placeholder="ابحث باسم المستحضر أو الرمز أو المادة" aria-label="بحث"><div id="gh" class="row"></div><div id="chips"></div><div class="row"><select id="sort" aria-label="الترتيب"><option value="gap">الأكبر خلافاً أولاً</option><option value="q">الأكبر كمية أولاً</option><option value="n">أبجدي</option></select></div><button id="bulk" class="main" hidden></button></div><div id="list"></div></div><div id="panel"></div></section>
 <section id="summary" class="view" hidden></section>
+<section id="fatrs" class="view" hidden></section>
 <section id="production" class="view" hidden></section>
 <section id="log" class="view" hidden></section>
 </main>
 <div id="toast" role="status" hidden></div>
 <dialog id="dlg"><p id="dlgt"></p><div class="row" style="margin-top:18px"><button class="main" id="dlgy">تأكيد</button><button id="dlgn">إلغاء</button></div></dialog>
 <dialog id="lock"><form><h2>منصة تثبيت كميات 2027</h2><label class="f" style="margin:14px 0">كلمة السر<input id="pw" type="password" class="en" autocomplete="current-password" required autofocus></label><button class="main" style="width:100%">فتح المنصة</button><p id="lockm" role="alert" class="red" style="min-height:1.5em;margin:10px 0 0"></p></form></dialog>
-<script src="local.js?v=1797919120"></script><script src="app.js?v=1797919120"></script>
+<script src="local.js?v=1798044006"></script><script src="app.js?v=1798044006"></script>
 </body></html>
