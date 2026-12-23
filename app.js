@@ -166,7 +166,7 @@ function decide(s){const p=sel();let d=work(p);const wasOpen=st(p)==='open';
   const i=shown.indexOf(p),nx=shown[i+1]||shown[i-1],from=curQ(p),was=st(p),u=commit(p,s);
   log(s==='ok'?(was==='ok'?'تعديل معتمد':'اعتماد'):'تأجيل',p,{from,to:d.q,s:d.s,why:d.why,note:d.note,...(s==='defer'?{owner:d.owner,due:d.due}:{})});
   undo=[u];const full=wasOpen&&!inG(p.g).some(x=>st(x)==='open');if(full){ui.g=p.g;ui.lv='g';ui.q=$('search').value=''}else if(nx&&nx!==p)ui.sel=nx.id;paint();$('panel').scrollTop=0;toast(`${s==='ok'?'اعتُمد':'أُجّل'} ${p.n}: ${nf(d.q)}${full?'. اكتملت الزمرة':''}`,true)}
-function doUndo(){const n=undo.length;for(const[i,prev]of undo)put('decisions/'+i,prev);log('تراجع',n===1?byId[undo[0][0]]:null,{note:n>1?n+' قرار':''});if(n===1){ui.sel=undo[0][0];ui.g=byId[ui.sel].g;ui.lv='p'}undo=null;paint();toast('تم التراجع.')}
+function doUndo(){const n=undo.length;for(const[i,prev]of undo)put('decisions/'+i,prev);log('تراجع',n===1?byId[undo[0][0]]:null,{note:n>1?n+' قرار':''});if(n===1){ui.sel=undo[0][0];ui.g=byId[ui.sel].g;ui.lv='p'}if(n>1&&sess().fx)setS({fx:''});undo=null;paint();toast('تم التراجع.')}
 let tt;function toast(m,u){const e=$('toast');e.innerHTML=`<span>${esc(m)}</span>${u?'<button id="undo">تراجع</button>':''}`;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,u?9000:4500)}
 function ask(t,ok,f){$('dlgt').textContent=t;$('dlgy').textContent=ok;$('dlg').showModal();$('dlgy').onclick=()=>{$('dlg').close();f()};$('dlgn').onclick=()=>$('dlg').close()}
 function bulk(k){const f=k||ui.f,l=k?inG(ui.g).filter(p=>st(p)==='open'&&p.k===k):[...shown],sum=l.reduce((a,p)=>a+p.q,0),t={ok:`سيُعتمد ${l.length} مستحضراً بالكمية المقترحة نفسها (المجموع ${nf(sum)} وحدة). مقترحات الأقسام الثلاثة ضمن 15% منها.`,none:`سيُثبّت ${l.length} مستحضراً بكمية صفر لعام 2027.`,w3:`سيؤجَّل ${l.length} مستحضراً من الموجة 3 إلى مراجعة آذار 2027، والمسؤول سلسلة التوريد.`}[f];
@@ -258,9 +258,16 @@ function sheets(){const D=P.map(p=>{const d=dec(p);return{'الرمز':p.c,'ال
 async function excel(){try{await lib();const w=XLSX.utils.book_new(),s=sheets();for(const k in s){const h=XLSX.utils.json_to_sheet(s[k]);h['!cols']=Object.keys(s[k][0]).map(c=>({wch:c==='المستحضر'?34:14}));XLSX.utils.book_append_sheet(w,h,k)}w.Workbook={Views:[{RTL:true}]};
   await dl.save({filename:'قرارات-كميات-2027.xlsx',data:XLSX.write(w,{type:'array',bookType:'xlsx'})});toast('تم تجهيز الملف.')}catch(e){if(e?.code!=='declined')toast('تعذر تنزيل الملف. جرّب مرة أخرى، أو استخدم نسخ المحضر.')}}
 
+/* ---------- fixed quantities of the 23/12 session (p.fx) ---------- */
+const FXN='23/12/2026', fxoff=()=>P.filter(p=>{const x=p.fx;if(!x)return false;const b=curB(p);return st(p)!==x.st||curQ(p)!==x.q||curS(p)!==x.s||b.t!==x.bt||(x.bt&&b.c!==Math.min(x.bq??x.q,x.q))});
+function fxload(){const l=fxoff(),at=new Date().toISOString();undo=l.map(p=>{const prev=C.decisions[p.id]||null,{st:s,...x}=p.fx;put('decisions/'+p.id,{c:p.c,...base(p),...x,st:s,by:who(),at,...(prev?.tx&&prev.q===x.q?{tx:prev.tx}:{})});delete drafts[p.id];return[p.id,prev]});LS.set('drafts',drafts);setS({fx:FXN});log('تحميل الكميات المعتمدة',null,{note:`${l.length} مستحضراً من ملف جلسة ${FXN}`});paint();return l.length}
+const fxauto=()=>{if(!ro&&!frozen()&&!Object.keys(C.decisions).length&&P.some(p=>p.fx)){fxload();undo=null}};
+function fxbar(){const e=$('fxbar'),l=live&&sess().fx!==FXN?fxoff():[];e.hidden=!l.length;if(!l.length)return;const t=P.reduce((a,p)=>a+(p.fx?.q||0),0);
+  e.innerHTML=`<span><b>الكميات هنا غير مطابقة لملف جلسة ${FXN}.</b> المعروض ${nf(totals().q)}، والملف ${nf(t)}. الفرق في ${l.length} مستحضراً.</span>${locked()?'':'<button id="fxgo" class="main">تحميل كميات الملف</button><button id="fxno">إبقاء المعروض</button>'}`}
+
 /* ---------- paint and events ---------- */
 const V={summary,fatrs,production,log:logv};
-function paint(){if(!ready)return;LS.set('ui',ui);const v=$('list').scrollTop;top();list();$('list').scrollTop=v;if(ui.tab==='decide')panel();else{V[ui.tab]();lab($(ui.tab))}status()}
+function paint(){if(!ready)return;LS.set('ui',ui);const v=$('list').scrollTop;top();fxbar();list();$('list').scrollTop=v;if(ui.tab==='decide')panel();else{V[ui.tab]();lab($(ui.tab))}status()}
 function go(t){if(!['decide','summary','fatrs','production','log'].includes(t))t='decide';ui.tab=t;for(const b of $('tabs').children)b.toggleAttribute('aria-current',false),b.dataset.t===t&&b.setAttribute('aria-current','page');for(const s of['decide','summary','fatrs','production','log'])$(s).hidden=s!==t;$('main').scrollTop=0;paint()}
 const typing=()=>{const e=document.activeElement;return e&&/INPUT|TEXTAREA|SELECT/.test(e.tagName)&&e.id!=='search'};
 let dirty=false;const remote=()=>{refresh();if(!ready)return;if(typing()||down||$('dlg').open){dirty=true;top();status();return}paint()};
@@ -289,7 +296,7 @@ document.addEventListener('click',e=>{if(e.target.closest('.ck'))return;const b=
     txall:()=>{const l=P.filter(x=>st(x)==='ok'&&(dec(x).q||dec(x).s)&&!dec(x).tx);ask(`سيُحوّل ${l.length} مستحضراً للإنتاج، ويُقفل تعديل كمياتها إلا بإعادة فتح مسجّلة.`,'تحويل للإنتاج',()=>transfer(l))},
     freeze:()=>ask(`تجميد الخطة على ${nf(totals().q)} وحدة. لن يُقبل أي تعديل إلا بعد فك التجميد.`,'تجميد الخطة',()=>{setS({frozen:new Date().toISOString()});log('تجميد الخطة',null,{to:totals().q});paint()}),
     thaw:()=>ask('فك التجميد يسمح بتعديل القرارات من جديد، ويُسجّل بالسجل.','فك التجميد',()=>{setS({frozen:''});log('فك التجميد',null,{});paint()}),
-    fimp:fimport,
+    fimp:fimport,fxgo:()=>ask('ستحل كميات الملف محل القرارات المختلفة هنا. يمكنك التراجع بعدها مباشرة.','تحميل',()=>{const n=fxload();toast(`حُمّلت كميات ${n} مستحضراً.`,true)}),fxno:()=>{setS({fx:FXN});paint()},
     bkp:()=>TK.backup(),rst:()=>$('rstf').click(),
     copy:()=>navigator.clipboard.writeText(minutes()).then(()=>toast('نُسخ المحضر.'),()=>toast('المتصفح منع النسخ.'))})[b.id]?.()});
 const list2=()=>{LS.set('ui',ui);$('list').querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',ui.lv==='p'&&b.dataset.id===ui.sel));$('list').querySelector('[aria-current=true]')?.scrollIntoView({block:'nearest'})};
@@ -325,7 +332,7 @@ addEventListener('hashchange',()=>go(location.hash.slice(1)));
 addEventListener('claude:export',e=>{try{e.detail.setRows('#list',sheets()['القرارات النهائية'])}catch{}});
 
 /* ---------- start ---------- */
-async function connect(){dl=TK.dl;xb();srv=TK.state;db=TK;for(const k of[...old])old.delete(k);live=true;refresh();paint();flush();return;const c=null;if(!c?.use){status();return}
+async function connect(){dl=TK.dl;xb();srv=TK.state;db=TK;for(const k of[...old])old.delete(k);live=true;refresh();fxauto();paint();flush();return;const c=null;if(!c?.use){status();return}
   c.use('downloads').then(d=>{dl=d;xb()}).catch(()=>{});
   c.use('user').then(async u=>{if(u&&(await u.can('data.write'))===false){ro=true;paint()}}).catch(()=>{});
   db=await c.use('db').catch(()=>null);if(!db){bad='قاعدة البيانات غير متاحة هنا';status();return}
