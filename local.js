@@ -18,7 +18,7 @@ window.TK=(()=>{
       catch(x){m.textContent=x?.name==='OperationError'?'كلمة السر غير صحيحة.':'تعذر تحميل البيانات. تحقق من الاتصال وحاول مرة أخرى.'}
       b.disabled=false})});
   return{load,doc,get state(){return structuredClone(state)},
-    dl:{save:async({data})=>file('decisions-2027.xlsx',data,'application/octet-stream')},
+    dl:{save:async({data,filename:n})=>file(/^[\w.-]+$/.test(n)?n:'decisions-2027.xlsx',data,'application/octet-stream')},
     backup:()=>file('decisions-backup-2027.json',JSON.stringify({kind:'tk27',at:new Date().toISOString(),state}),'application/json'),
     read:async f=>{const j=JSON.parse(await f.text());if(j.kind!=='tk27'||!['decisions','supply','log','meta'].every(k=>j.state?.[k]&&typeof j.state[k]==='object'))throw 0;return j},
     restore:s=>{state=s;save()}}
