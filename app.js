@@ -25,19 +25,14 @@ const frozen=()=>!!sess().frozen, locked=()=>ro||frozen();
 let busy=false,wait=300;
 function put(path,data){Q[path]=data;old.delete(path);LS.set('pend',Q);refresh();flush();status()}
 async function flush(){
-  if(busy||!db||!live)return;busy=true;
-  while(Object.keys(Q).length){
-    const k=Object.keys(Q)[0],v=Q[k];
-    try{const r=db.doc(k);await(v===null?r.delete():r.set(v));
-      const[a,b]=k.split('/');if(v===null)delete srv[a][b];else srv[a][b]=v;
-      if(Q[k]===v)delete Q[k];LS.set('pend',Q);bad='';wait=Math.max(300,wait/2)}
-    catch(e){
-      if(e.code==='resource_exhausted'||e.code==='unavailable'){bad='';wait=Math.min(wait*2,5000);status();await new Promise(r=>setTimeout(r,wait+Math.random()*400));continue}
-      bad=e.code==='local_full'?'المتصفح منع الحفظ: نزّل نسخة احتياطية الآن':e.code==='invalid_argument'?'ليس لديك صلاحية الحفظ على هذه المنصة':e.code==='quota_exceeded'?'قاعدة البيانات ممتلئة':'انقطع الاتصال بقاعدة البيانات: أعد تحميل الصفحة';break}
+  if(busy||!live)return;busy=true;
+  while(live&&Object.keys(Q).length){const l=Object.entries(Q).slice(0,200);
+    try{await TK.save(l);for(const[k,v]of l)if(Q[k]===v)delete Q[k];LS.set('pend',Q);bad=''}
+    catch(e){if(e.code!=='offline')bad='قاعدة البيانات رفضت الحفظ: أعد تحميل الصفحة';break}
     status()}
   busy=false;refresh();status()}
 function status(){const n=Object.keys(Q).length,e=$('save');e.className=n&&(bad||!live)?'warn':'';
-  e.textContent=ro?'عرض فقط':bad?bad+(n?` (${n} غير مرفوعة)`:''):!live?(n?`${n} محفوظة على هذا الجهاز فقط`:'جارٍ الاتصال بقاعدة البيانات'):n?`يحفظ… ${n}`:frozen()?'الخطة مجمّدة':'محفوظ على هذا المتصفح'}
+  e.textContent=ro?'عرض فقط':bad?bad+(n?` (${n} غير مرفوعة)`:''):!live?(n?`${n} محفوظة على هذا الجهاز فقط`:'جارٍ الاتصال بقاعدة البيانات'):n?`يحفظ… ${n}`:frozen()?'الخطة مجمّدة':'محفوظ أونلاين'}
 const who=()=>LS.get('role','سلسلة التوريد');
 let seq=0;
 function log(t,p,extra){put('log/'+Date.now().toString(36)+(seq++).toString(36)+Math.random().toString(36).slice(2,5),{t,c:p?.c||'',n:p?.n||'',at:new Date().toISOString(),by:who(),...extra})}
@@ -300,7 +295,7 @@ function transfer(l){const at=new Date().toISOString();undo=l.map(p=>{const prev
 /* ---------- log and settings ---------- */
 function logv(){const s=sess(),l=Object.values(C.log).sort((a,b)=>a.at<b.at?1:-1),dis=locked()?'disabled':'';
   $('log').innerHTML=`<div><h2>إعدادات الجلسة</h2><div class="cols"><label class="f">تاريخ الجلسة<input type="date" id="sdate" data-set="date" value="${esc(s.date)}" ${dis}></label><label class="f">الحضور<input id="swho" data-set="who" value="${esc(s.who)}" ${dis}></label><label class="f">مُدخل القرارات على هذا الجهاز<select id="role">${['سلسلة التوريد','الإدارة','المبيعات','التسويق','المالية'].map(r=>`<option ${r===who()?'selected':''}>${r}</option>`).join('')}</select></label><label class="f">نمو السوق المفترض 2027 (%)<input id="sg" data-set="g" inputmode="decimal" value="${esc(s.g)}" ${dis}></label><label class="f">أقصى كسب حصة (نقاط)<input id="scap" data-set="cap" inputmode="decimal" value="${esc(s.cap)}" ${dis}></label><label class="f">مخزون آخر السنة (أسابيع تغطية)<input id="swk" data-set="wk" inputmode="decimal" value="${esc(s.wk)}" ${dis}></label></div><p class="mute sm" style="margin-top:10px">نمو السوق وأقصى كسب حصة يغيّران سقف السوق والتنبيهات فوراً. لا يغيّران الكميات المقترحة.</p></div>
-  <div><h2>نسخة احتياطية</h2><p style="margin:8px 0 12px">القرارات محفوظة على هذا المتصفح فقط. نزّل نسخة في آخر الجلسة، أو انقلها لجهاز آخر من هنا.</p><div class="row"><button id="bkp">تنزيل نسخة</button><button id="rst">استرجاع نسخة</button><input type="file" id="rstf" accept=".json" hidden></div></div>
+  <div><h2>نسخة احتياطية</h2><p style="margin:8px 0 12px">كل تعديل يُحفظ مباشرة في قاعدة البيانات ويظهر على كل الأجهزة. نزّل نسخة إذا أردت الاحتفاظ بصورة عن وضع اليوم.</p><div class="row"><button id="bkp">تنزيل نسخة</button><button id="rst">استرجاع نسخة</button><input type="file" id="rstf" accept=".json" hidden></div></div>
   <div><h2>سجل القرارات</h2>${l.length?`<table class="stack" style="margin-top:10px"><thead><tr><th>الوقت</th><th>الإجراء</th><th>المستحضر</th><th class="num">من</th><th class="num">إلى</th><th>السبب والملاحظة</th><th>المُدخل</th></tr></thead><tbody>${l.slice(0,400).map(x=>`<tr><td>${when(x.at)}</td><td>${esc(x.t)}</td><td class="en">${esc(x.n||'—')}</td><td class="num">${x.from!=null?nf(x.from):'—'}</td><td class="num">${x.to!=null?nf(x.to):'—'}</td><td>${esc([x.why,x.note,x.owner&&'المسؤول '+x.owner].filter(Boolean).join('، ')||'—')}</td><td>${esc(x.by)}</td></tr>`).join('')}</tbody></table>`:'<p class="empty" style="margin-top:10px">لا قرارات بعد. كل اعتماد أو تعديل أو تأجيل يُسجّل هنا مع وقته وسببه.</p>'}</div>`}
 const setS=ch=>put('meta/session',{...sess(),...ch});
 
@@ -330,7 +325,7 @@ function fxbar(){const e=$('fxbar'),l=live&&sess().fx!==FXN?fxoff():[];e.hidden=
 const V={summary,fatrs,export:xport,production,log:logv};
 function paint(){if(!ready)return;LS.set('ui',ui);const v=$('list').scrollTop;top();fxbar();list();$('list').scrollTop=v;if(ui.tab==='decide')panel();else{V[ui.tab]();lab($(ui.tab))}status()}
 function go(t){if(!['decide','summary','fatrs','export','production','log'].includes(t))t='decide';ui.tab=t;for(const b of $('tabs').children)b.toggleAttribute('aria-current',false),b.dataset.t===t&&b.setAttribute('aria-current','page');for(const s of['decide','summary','fatrs','export','production','log'])$(s).hidden=s!==t;$('main').scrollTop=0;paint()}
-const typing=()=>{const e=document.activeElement;return e&&/INPUT|TEXTAREA|SELECT/.test(e.tagName)&&e.id!=='search'};
+const typing=()=>{const e=document.activeElement;return e&&/INPUT|TEXTAREA|SELECT/.test(e.tagName)&&e.id!=='search'&&!(Date.now()-touch>15000&&!raw)};let touch=0,raw=false;for(const x of['input','focusin','change'])document.addEventListener(x,()=>{touch=Date.now();raw=x==='input'},true);setInterval(()=>settle(),5000);
 let dirty=false;const remote=()=>{refresh();if(!ready)return;if(typing()||down||$('dlg').open){dirty=true;top();status();return}paint()};
 let down=false;document.addEventListener('pointerdown',()=>down=true,true);for(const x of['pointerup','pointercancel'])document.addEventListener(x,()=>setTimeout(()=>{down=false;settle()},60),true);
 const settle=()=>{if(dirty&&!down&&!typing()&&!$('dlg').open){dirty=false;paint()}};document.addEventListener('focusout',()=>setTimeout(settle,200));
@@ -360,7 +355,7 @@ document.addEventListener('click',e=>{if(e.target.closest('.ck'))return;const b=
     thaw:()=>ask('فك التجميد يسمح بتعديل القرارات من جديد، ويُسجّل بالسجل.','فك التجميد',()=>{setS({frozen:''});log('فك التجميد',null,{});paint()}),
     xadd,xup:()=>$('xfile').click(),xall:()=>{const l=xready();ask(`سيُعتمد ${l.length} سطراً بمجموع ${nf(l.reduce((a,v)=>a+xfin(v),0))} وحدة، بالرقم النهائي، أو برقم مدير التصدير حيث لم يُكتب رقم نهائي.`,'اعتماد',()=>xok(l))},xmin:()=>navigator.clipboard.writeText(xminutes()).then(()=>toast('نُسخ محضر التصدير.'),()=>toast('المتصفح منع النسخ.')),
     fimp:fimport,fxgo:()=>ask('ستحل كميات الملف محل القرارات المختلفة هنا. يمكنك التراجع بعدها مباشرة.','تحميل',()=>{const n=fxload();toast(`حُمّلت كميات ${n} مستحضراً.`,true)}),fxno:()=>{setS({fx:FXN});paint()},
-    bkp:()=>TK.backup(),rst:()=>$('rstf').click(),
+    bkp:()=>TK.backup(C),rst:()=>$('rstf').click(),
     copy:()=>navigator.clipboard.writeText(minutes()).then(()=>toast('نُسخ المحضر.'),()=>toast('المتصفح منع النسخ.'))})[b.id]?.()});
 const list2=()=>{LS.set('ui',ui);$('list').querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',ui.lv==='p'&&b.dataset.id===ui.sel));$('list').querySelector('[aria-current=true]')?.scrollIntoView({block:'nearest'})};
 document.addEventListener('input',e=>{const t=e.target,p=sel();
@@ -375,7 +370,7 @@ document.addEventListener('input',e=>{const t=e.target,p=sel();
   if(['note','why','owner','due'].includes(t.id))return edit(p,{[t.id]:t.value});
   if(t.dataset.dn)return edit(p,{depn:{...work(p).depn,[t.dataset.dn]:t.value}})});
 document.addEventListener('change',e=>{const t=e.target;
-  if(t.id==='rstf'){const f=t.files[0];t.value='';if(f)TK.read(f).then(j=>ask(`النسخة فيها ${Object.keys(j.state.decisions).length} قراراً. ستحل محل كل القرارات الموجودة على هذا المتصفح.`,'استرجاع',()=>{TK.restore(j.state);Q={};drafts={};LS.set('pend',Q);LS.set('drafts',drafts);srv=TK.state;refresh();paint();toast('استُرجعت النسخة.')}),()=>toast('الملف ليس نسخة احتياطية صالحة.'));return}if(t.dataset.pk){const S=new Set(picked().map(p=>p.id));t.checked?S.add(t.dataset.pk):S.delete(t.dataset.pk);return repick([...S])}
+  if(t.id==='rstf'){const f=t.files[0];t.value='';if(f)TK.read(f).then(j=>ask(`النسخة فيها ${Object.keys(j.state.decisions).length} قراراً. ستحل محل القرارات الحالية عند كل المستخدمين.`,'استرجاع',()=>{for(const c of['decisions','supply','meta'])for(const i in C[c])if(!(i in j.state[c]))Q[c+'/'+i]=null;for(const c in C)for(const i in j.state[c])if(JSON.stringify(C[c][i])!==JSON.stringify(j.state[c][i]))Q[c+'/'+i]=j.state[c][i];drafts={};LS.set('pend',Q);LS.set('drafts',drafts);refresh();flush();paint();toast('استُرجعت النسخة.')}),()=>toast('الملف ليس نسخة احتياطية صالحة.'));return}if(t.dataset.pk){const S=new Set(picked().map(p=>p.id));t.checked?S.add(t.dataset.pk):S.delete(t.dataset.pk);return repick([...S])}
   if(t.dataset.bk){const x=byId[t.closest('tr').dataset.r],d=work(x),k=t.dataset.bk;if(k==='bt'){if(t.value.trim()&&!offer(t.value))toast('اكتب العرض بصيغة 10+1.');const o=offer(d.bt);t.value=o?o.join('+'):'';edit(x,{bt:t.value})}else t.value=d[k]==null?'':nf(d[k]);return bsum()}
   if(t.id==='bt'){if(t.value.trim()&&!offer(t.value))toast('اكتب العرض بصيغة 10+1.');const o=offer(work(sel()).bt);t.value=o?o.join('+'):'';edit(sel(),{bt:t.value});return bline(sel())}
   if(t.id==='qty'||t.id==='smp'||t.id==='bq'){const v=num(t.value);t.value=v==null?'':nf(v)}
@@ -401,7 +396,13 @@ addEventListener('hashchange',()=>go(location.hash.slice(1)));
 addEventListener('claude:export',e=>{try{e.detail.setRows('#list',sheets()['القرارات النهائية'])}catch{}});
 
 /* ---------- start ---------- */
-async function connect(){dl=TK.dl;xb();srv=TK.state;db=TK;for(const k of[...old])old.delete(k);live=true;refresh();fxauto();paint();flush();return;const c=null;if(!c?.use){status();return}
+async function connect(){dl=TK.dl;xb();srv=TK.cached();db=TK;refresh();paint();
+  TK.start({down:m=>{live=false;bad=m;status()},state:(s,move)=>{srv=s;
+    if(!live){for(const k of Object.keys(Q)){const[c,i]=k.split('/'),x=s[c][i];if(x?.at&&(!Q[k]||Q[k].at<x.at))delete Q[k]}old.clear();
+      if(move){Object.assign(Q,move.puts);const n=Object.keys(move.puts).filter(k=>k.startsWith('decisions/')).length;if(n||move.kept)toast(`انتقلت قرارات هذا الجهاز إلى قاعدة البيانات (${n})`+(move.kept?`، و${move.kept} بقيت بقيمتها الأحدث في القاعدة.`:'.'))}
+      LS.set('pend',Q);if(move)TK.moved();live=true;bad='';refresh();fxauto();flush()}
+    remote()}});return}
+async function artifactConnect(){const c=window.claude;if(!c?.use){status();return}
   c.use('downloads').then(d=>{dl=d;xb()}).catch(()=>{});
   c.use('user').then(async u=>{if(u&&(await u.can('data.write'))===false){ro=true;paint()}}).catch(()=>{});
   db=await c.use('db').catch(()=>null);if(!db){bad='قاعدة البيانات غير متاحة هنا';status();return}
